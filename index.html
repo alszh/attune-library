@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+<title>Attune — Library</title>
+<!-- Add to Home Screen: launches full-screen like an app -->
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Attune" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)" />
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #1c1c1e;
+    --muted: #8e8e93;
+    --line: #e5e5ea;
+    --accent: #0a84ff;
+    --row-hover: #f2f2f7;
+    --bar: #f9f9fb;
+    --bullet: #c7c7cc;
+    --bullet-has: #636366;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1e;
+      --fg: #f2f2f7;
+      --muted: #8e8e93;
+      --line: #2c2c2e;
+      --accent: #0a84ff;
+      --row-hover: #2c2c2e;
+      --bar: #2c2c2e;
+      --bullet: #48484a;
+      --bullet-has: #aeaeb2;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; overscroll-behavior: none; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  header {
+    position: sticky; top: 0; z-index: 5;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+    padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  header h1 { font-size: 17px; font-weight: 600; margin: 0; flex: 1; }
+  .topbtn {
+    font: inherit; font-size: 13px;
+    background: transparent; color: var(--accent);
+    border: 1px solid var(--line); border-radius: 8px;
+    padding: 6px 12px; cursor: pointer;
+  }
+  main { max-width: 820px; margin: 0 auto; padding: 16px 12px 45vh; }
+
+  .row {
+    display: flex; align-items: flex-start;
+    border-radius: 8px;
+    padding: 3px 4px;
+    position: relative;
+    touch-action: pan-y;
+  }
+  .row.swiping { transition: none; }
+  .gutter { display: flex; align-items: center; flex: 0 0 auto; padding-top: 5px; user-select: none; }
+  .twist {
+    width: 20px; height: 24px;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: var(--muted); cursor: pointer; font-size: 11px;
+    transition: transform .12s;
+  }
+  .twist:not(.has) { visibility: hidden; }
+  .twist.collapsed { transform: rotate(-90deg); }
+  .bullet-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; }
+  .bullet { display: inline-flex; align-items: center; justify-content: center; }
+  .bullet .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--bullet); }
+  .bullet.has .dot { background: var(--bullet-has); }
+  .halo { position: absolute; width: 20px; height: 20px; border-radius: 50%;
+          background: color-mix(in srgb, var(--bullet-has) 22%, transparent); }
+  .text {
+    flex: 1; min-width: 0;
+    padding: 3px 2px; outline: none;
+    white-space: pre-wrap; word-break: break-word;
+    -webkit-user-select: text; user-select: text;
+  }
+  .text.done { color: var(--muted); text-decoration: line-through; }
+  .text:empty::before { content: attr(data-ph); color: var(--muted); }
+
+  /* Swipe hint chevrons behind the row */
+  .row .swipehint {
+    position: absolute; top: 0; bottom: 0; display: flex; align-items: center;
+    color: var(--accent); font-size: 15px; opacity: 0; pointer-events: none;
+  }
+  .row .swipehint.left { left: 6px; }
+  .row .swipehint.right { right: 6px; }
+
+  #bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    display: flex; gap: 6px;
+    background: var(--bar);
+    border-top: 1px solid var(--line);
+    padding: 7px calc(8px + env(safe-area-inset-left)) calc(7px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-right));
+    user-select: none;
+    will-change: transform;
+  }
+  #bar button {
+    flex: 1; height: 46px;
+    font: inherit; font-size: 21px;
+    background: var(--bg); color: var(--fg);
+    border: 1px solid var(--line); border-radius: 11px;
+    cursor: pointer; touch-action: manipulation;
+  }
+  #bar button:active { background: var(--row-hover); }
+  #bar button.danger { color: #ff453a; }
+
+  footer { max-width: 820px; margin: 0 auto; padding: 4px 16px 24px; color: var(--muted); font-size: 12px; }
+  kbd { font: inherit; font-size: 11px; background: var(--row-hover); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Attune — Library</h1>
+  <button class="topbtn" id="btn-export">Export</button>
+  <button class="topbtn" id="btn-import">Import</button>
+  <input id="file-input" type="file" accept="application/json" hidden />
+</header>
+<main id="tree"></main>
+<footer>
+  Swipe a row right to indent, left to outdent. Return adds an item. Saved in this browser; use Export/Import to move it.
+</footer>
+
+<!-- Action bar: works without a hardware keyboard (phone-first) -->
+<nav id="bar">
+  <button data-action="outdent" aria-label="Outdent">⇤</button>
+  <button data-action="indent" aria-label="Indent">⇥</button>
+  <button data-action="collapse" aria-label="Collapse or expand">▾</button>
+  <button data-action="done" aria-label="Toggle done">✓</button>
+  <button data-action="delete" aria-label="Delete" class="danger">⌫</button>
+</nav>
+
+<script>
+(function () {
+  "use strict";
+
+  const STORAGE_KEY = "attune.library.tree.v1";
+  const treeEl = document.getElementById("tree");
+  const barEl = document.getElementById("bar");
+
+  // ---- Data model: node = { id, title, done, collapsed, children: [] } ----
+  let tree = load();
+  if (!tree || !Array.isArray(tree) || tree.length === 0) tree = [newNode("")];
+
+  let focusId = tree[0].id;
+  let caretToEnd = true;
+
+  function newNode(title) {
+    return { id: uid(), title: title || "", done: false, collapsed: false, children: [] };
+  }
+  function uid() { return "n_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
+
+  function load() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (e) { return null; } }
+  let saveTimer = null;
+  function save() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(tree)), 150);
+  }
+
+  // ---- Tree helpers -----------------------------------------------------
+  function ctxOf(id, nodes = tree, parent = null) {
+    for (let i = 0; i < nodes.length; i++) {
+      if (nodes[i].id === id) return { node: nodes[i], parent, siblings: nodes, index: i };
+      const f = ctxOf(id, nodes[i].children, nodes[i]);
+      if (f) return f;
+    }
+    return null;
+  }
+  function visibleList() {
+    const out = [];
+    (function walk(nodes, depth) {
+      for (const n of nodes) {
+        out.push({ node: n, depth });
+        if (n.children.length && !n.collapsed) walk(n.children, depth + 1);
+      }
+    })(tree, 0);
+    return out;
+  }
+
+  // ---- Operations -------------------------------------------------------
+  function opEnter(id) {
+    const c = ctxOf(id); if (!c) return;
+    const n = newNode("");
+    if (c.node.children.length && !c.node.collapsed) c.node.children.unshift(n);
+    else c.siblings.splice(c.index + 1, 0, n);
+    focusId = n.id; caretToEnd = true; render(); save();
+  }
+  function opIndent(id) {
+    const c = ctxOf(id); if (!c || c.index === 0) return;
+    const prev = c.siblings[c.index - 1];
+    c.siblings.splice(c.index, 1);
+    prev.collapsed = false; prev.children.push(c.node);
+    focusId = id; caretToEnd = true; render(); save();
+  }
+  function opOutdent(id) {
+    const c = ctxOf(id); if (!c || !c.parent) return;
+    const pc = ctxOf(c.parent.id); if (!pc) return;
+    c.siblings.splice(c.index, 1);
+    pc.siblings.splice(pc.index + 1, 0, c.node);
+    focusId = id; caretToEnd = true; render(); save();
+  }
+  function opDelete(id) {
+    const c = ctxOf(id); if (!c) return;
+    if (c.node.children.length) return;
+    const flat = visibleList();
+    const pos = flat.findIndex(x => x.node.id === id);
+    c.siblings.splice(c.index, 1);
+    if (tree.length === 0) tree.push(newNode(""));
+    const prev = pos > 0 ? flat[pos - 1].node : (tree[0] || null);
+    focusId = prev ? prev.id : tree[0].id; caretToEnd = true; render(); save();
+  }
+  function opToggleCollapse(id) {
+    const c = ctxOf(id); if (!c || !c.node.children.length) return;
+    c.node.collapsed = !c.node.collapsed;
+    focusId = id; caretToEnd = true; render(); save();
+  }
+  function opToggleDone(id) {
+    const c = ctxOf(id); if (!c) return;
+    c.node.done = !c.node.done;
+    focusId = id; caretToEnd = true; render(); save();
+  }
+  function moveFocus(id, dir) {
+    const flat = visibleList();
+    const pos = flat.findIndex(x => x.node.id === id);
+    const next = flat[pos + dir];
+    if (next) { focusId = next.node.id; caretToEnd = true; focusRow(); }
+  }
+
+  // ---- Rendering --------------------------------------------------------
+  function render() {
+    treeEl.innerHTML = "";
+    for (const { node, depth } of visibleList()) treeEl.appendChild(renderRow(node, depth));
+    focusRow();
+  }
+
+  function renderRow(node, depth) {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.style.marginLeft = (depth * 20) + "px";
+    row.dataset.id = node.id;
+
+    const hintL = document.createElement("span"); hintL.className = "swipehint left"; hintL.textContent = "⇥";
+    const hintR = document.createElement("span"); hintR.className = "swipehint right"; hintR.textContent = "⇤";
+    row.appendChild(hintL); row.appendChild(hintR);
+
+    const gutter = document.createElement("div");
+    gutter.className = "gutter";
+
+    const twist = document.createElement("span");
+    twist.className = "twist" + (node.children.length ? " has" : "") + (node.collapsed ? " collapsed" : "");
+    twist.textContent = "▾";
+    twist.addEventListener("pointerdown", (e) => { if (node.children.length) { e.preventDefault(); opToggleCollapse(node.id); } });
+
+    const bulletWrap = document.createElement("span");
+    bulletWrap.className = "bullet-wrap";
+    if (node.children.length && node.collapsed) {
+      const halo = document.createElement("span"); halo.className = "halo"; bulletWrap.appendChild(halo);
+    }
+    const bullet = document.createElement("span");
+    bullet.className = "bullet" + (node.children.length ? " has" : "");
+    const dot = document.createElement("span"); dot.className = "dot"; bullet.appendChild(dot);
+    bulletWrap.appendChild(bullet);
+    bulletWrap.addEventListener("pointerdown", (e) => { if (node.children.length) { e.preventDefault(); opToggleCollapse(node.id); } });
+
+    gutter.appendChild(twist); gutter.appendChild(bulletWrap);
+
+    const text = document.createElement("div");
+    text.className = "text" + (node.done ? " done" : "");
+    text.contentEditable = "true";
+    text.spellcheck = false;
+    text.dataset.ph = depth === 0 ? "New item…" : "";
+    text.textContent = node.title;
+    text.addEventListener("focus", () => { focusId = node.id; });
+    text.addEventListener("input", () => { const c = ctxOf(node.id); if (c) { c.node.title = text.textContent; save(); } });
+    text.addEventListener("keydown", (e) => onKey(e, node));
+
+    row.appendChild(gutter); row.appendChild(text);
+    attachSwipe(row, node, hintL, hintR);
+    return row;
+  }
+
+  function onKey(e, node) {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); opEnter(node.id); }
+    else if (e.key === "Enter" && e.shiftKey) { e.preventDefault(); opToggleDone(node.id); }
+    else if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); opIndent(node.id); }
+    else if (e.key === "Tab" && e.shiftKey) { e.preventDefault(); opOutdent(node.id); }
+    else if (e.key === "Backspace") { if (node.title === "" && caretAtStart()) { e.preventDefault(); opDelete(node.id); } }
+    else if (e.key === "ArrowUp" && !e.altKey) { if (caretAtStart()) { e.preventDefault(); moveFocus(node.id, -1); } }
+    else if (e.key === "ArrowDown" && !e.altKey) { if (caretAtEnd(e.target)) { e.preventDefault(); moveFocus(node.id, +1); } }
+  }
+
+  // ---- Swipe: right = indent, left = outdent ----------------------------
+  function attachSwipe(row, node, hintL, hintR) {
+    let startX = 0, startY = 0, dx = 0, active = false, decided = false, horizontal = false;
+    const THRESH = 55;
+
+    row.addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 1) return;
+      startX = e.touches[0].clientX; startY = e.touches[0].clientY;
+      dx = 0; active = true; decided = false; horizontal = false;
+    }, { passive: true });
+
+    row.addEventListener("touchmove", (e) => {
+      if (!active) return;
+      dx = e.touches[0].clientX - startX;
+      const dy = e.touches[0].clientY - startY;
+      if (!decided) {
+        if (Math.abs(dx) > 8 || Math.abs(dy) > 8) { decided = true; horizontal = Math.abs(dx) > Math.abs(dy); }
+      }
+      if (horizontal) {
+        e.preventDefault();
+        const shown = Math.max(-90, Math.min(90, dx));
+        row.classList.add("swiping");
+        row.style.transform = "translateX(" + shown + "px)";
+        hintL.style.opacity = dx > 0 ? Math.min(1, dx / THRESH) : 0;
+        hintR.style.opacity = dx < 0 ? Math.min(1, -dx / THRESH) : 0;
+      }
+    }, { passive: false });
+
+    function end() {
+      if (!active) return;
+      active = false;
+      row.classList.remove("swiping");
+      row.style.transform = "";
+      hintL.style.opacity = 0; hintR.style.opacity = 0;
+      if (horizontal) {
+        if (dx > THRESH) opIndent(node.id);
+        else if (dx < -THRESH) opOutdent(node.id);
+      }
+    }
+    row.addEventListener("touchend", end);
+    row.addEventListener("touchcancel", end);
+  }
+
+  // ---- Action bar (phone-first indent/outdent/done/delete) --------------
+  barEl.addEventListener("pointerdown", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    e.preventDefault(); // keep the focused row's caret/keyboard
+    const action = btn.dataset.action;
+    if (action === "indent") opIndent(focusId);
+    else if (action === "outdent") opOutdent(focusId);
+    else if (action === "collapse") opToggleCollapse(focusId);
+    else if (action === "done") opToggleDone(focusId);
+    else if (action === "delete") opDelete(focusId);
+  });
+
+  // Lift the bar above the on-screen keyboard when it opens.
+  function positionBar() {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    barEl.style.transform = kb > 1 ? "translateY(" + (-kb) + "px)" : "";
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", positionBar);
+    window.visualViewport.addEventListener("scroll", positionBar);
+  }
+
+  // ---- Caret / focus ----------------------------------------------------
+  function focusRow() {
+    const row = treeEl.querySelector('.row[data-id="' + cssEsc(focusId) + '"]');
+    if (!row) return;
+    const el = row.querySelector(".text");
+    if (!el) return;
+    el.focus();
+    setCaret(el, caretToEnd ? "end" : "start");
+  }
+  function setCaret(el, where) {
+    const range = document.createRange(), sel = window.getSelection();
+    range.selectNodeContents(el); range.collapse(where !== "end");
+    sel.removeAllRanges(); sel.addRange(range);
+  }
+  function caretAtStart() {
+    const sel = window.getSelection(); if (!sel.rangeCount) return false;
+    const r = sel.getRangeAt(0); return r.startOffset === 0 && r.collapsed;
+  }
+  function caretAtEnd(el) {
+    const sel = window.getSelection(); if (!sel.rangeCount) return false;
+    const r = sel.getRangeAt(0); return r.collapsed && r.startOffset === (el.textContent || "").length;
+  }
+  function cssEsc(s) { return (window.CSS && CSS.escape) ? CSS.escape(s) : s; }
+
+  // ---- Export / Import --------------------------------------------------
+  document.getElementById("btn-export").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(tree, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "attune-library-" + new Date().toISOString().slice(0, 10) + ".json";
+    a.click(); URL.revokeObjectURL(a.href);
+  });
+  const fileInput = document.getElementById("file-input");
+  document.getElementById("btn-import").addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", () => {
+    const file = fileInput.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        const normalized = normalize(data);
+        if (!normalized.length) throw new Error("empty");
+        tree = normalized; focusId = tree[0].id; caretToEnd = true; render(); save();
+      } catch (e) { alert("Couldn't import that file — expected a JSON array of items."); }
+      fileInput.value = "";
+    };
+    reader.readAsText(file);
+  });
+  function normalize(data) {
+    const arr = Array.isArray(data) ? data : (data && Array.isArray(data.children) ? data.children : []);
+    return arr.map(function map(x) {
+      return {
+        id: (x && x.id) || uid(),
+        title: (x && (x.title != null ? x.title : x.name)) || "",
+        done: !!(x && x.done),
+        collapsed: !!(x && x.collapsed),
+        children: (x && Array.isArray(x.children)) ? x.children.map(map) : []
+      };
+    });
+  }
+
+  // ---- Go ---------------------------------------------------------------
+  render();
+})();
+</script>
+</body>
+</html>
